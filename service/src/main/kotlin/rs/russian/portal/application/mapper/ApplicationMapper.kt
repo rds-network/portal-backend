@@ -9,8 +9,10 @@ import org.springframework.beans.factory.annotation.Autowired
 import rs.russian.generated.model.ApplicationDto
 import rs.russian.generated.model.ApplicationStatusDto
 import rs.russian.generated.model.ContractDto
+import rs.russian.generated.model.HrUserDto
 import rs.russian.portal.application.domain.Application
 import rs.russian.portal.application.domain.ApplicationStatus
+import rs.russian.portal.file.mapper.FileInfoMapper
 import rs.russian.portal.note.mapper.NoteMapper
 import rs.russian.portal.program.domain.Program
 import rs.russian.portal.program.domain.Project
@@ -18,6 +20,7 @@ import rs.russian.portal.program.repository.ProgramRepository
 import rs.russian.portal.program.repository.ProjectRepository
 import rs.russian.portal.user.domain.Account
 import rs.russian.portal.user.domain.UserInfo
+import rs.russian.portal.user.repository.AccountRepository
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -38,6 +41,12 @@ abstract class ApplicationMapper {
     @Autowired
     private lateinit var projectRepository: ProjectRepository
 
+    @Autowired
+    private lateinit var accountRepository: AccountRepository
+
+    @Autowired
+    private lateinit var fileInfoMapper: FileInfoMapper
+
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "version", ignore = true)
     @Mapping(target = "status", ignore = true)
@@ -45,6 +54,7 @@ abstract class ApplicationMapper {
     @Mapping(target = "created", ignore = true)
     @Mapping(target = "notes", ignore = true)
     @Mapping(target = "assignee", ignore = true)
+    @Mapping(target = "hrUser", ignore = true)
     @Mapping(target = "refuseReason", ignore = true)
     @Mapping(target = "contractFrom", source = "contract.startDate")
     @Mapping(target = "contractUntil", source = "contract.endDate")
@@ -60,6 +70,7 @@ abstract class ApplicationMapper {
     @Mapping(target = "created", ignore = true)
     @Mapping(target = "notes", ignore = true)
     @Mapping(target = "assignee", ignore = true)
+    @Mapping(target = "hrUser", ignore = true)
     @Mapping(target = "contractFrom", source = "contract.startDate")
     @Mapping(target = "contractUntil", source = "contract.endDate")
     @Mapping(target = "contractType", source = "contract.type")
@@ -72,6 +83,8 @@ abstract class ApplicationMapper {
     @Mapping(target = "program", source = "program.code")
     @Mapping(target = "project", source = "project.code")
     @Mapping(target = "lastUpdate", source = "version")
+    @Mapping(target = "hr", source = "hrUser", qualifiedByName = ["hrUserByUsername"])
+    @Mapping(target = "hrUsername", ignore = true)
     abstract fun toDto(application: Application): ApplicationDto
 
     @Mapping(target = "progress", source = "status")
@@ -117,6 +130,17 @@ abstract class ApplicationMapper {
             startDate = application.contractFrom!!,
             endDate = application.contractUntil!!,
             type = application.contractType!!
+        )
+    }
+
+    @Named("hrUserByUsername")
+    fun mapHrUser(username: String?): HrUserDto? {
+        if (username == null) return null
+        val account = accountRepository.findByUsername(username).orElse(null) ?: return null
+        return HrUserDto(
+            username = account.username,
+            fullName = account.fullName,
+            avatar = fileInfoMapper.map(account.info?.avatar)
         )
     }
 }

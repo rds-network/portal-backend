@@ -38,6 +38,7 @@ class Application(
     var type: ApplicationType = NEW,
     var created: LocalDateTime = LocalDateTime.now(),
     var assignee: String? = null,
+    var hrUser: String? = null,
 
     var email: String,
     var name: String,

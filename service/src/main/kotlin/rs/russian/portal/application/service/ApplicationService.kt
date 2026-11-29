@@ -149,6 +149,16 @@ class ApplicationService(
     }
 
     @Transactional
+    fun assignHr(id: UUID, hrUsername: String?): Application {
+        val application = get(id)
+        if (hrUsername != null) {
+            accountService.findAccountByLogin(hrUsername) ?: throw InvalidRequestException("HR employee not found")
+        }
+        application.hrUser = hrUsername
+        return applicationRepository.save(application)
+    }
+
+    @Transactional
     fun save(application: Application): Application {
         return applicationRepository.save(application)
     }

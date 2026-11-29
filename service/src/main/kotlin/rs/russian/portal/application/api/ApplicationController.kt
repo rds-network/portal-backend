@@ -82,6 +82,10 @@ class ApplicationController(
         ResponseEntity.ok(applicationMapper.toDto(applicationService.assign(id, applicationAssignmentRequest.assignee)))
 
     @Authorized(allowed = [ADMIN_VOLUNTEER, INTERVIEWER])
+    override fun assignHrToApplication(id: UUID, applicationHrRequest: ApplicationHrRequest): ResponseEntity<ApplicationDto> =
+        ResponseEntity.ok(applicationMapper.toDto(applicationService.assignHr(id, applicationHrRequest.hrUsername)))
+
+    @Authorized(allowed = [ADMIN_VOLUNTEER, INTERVIEWER])
     override fun updateApplication(applicationDto: ApplicationDto): ResponseEntity<ApplicationDto> {
         val application = applicationService.update(applicationDto)
         return ResponseEntity.ok(applicationMapper.toDto(application))

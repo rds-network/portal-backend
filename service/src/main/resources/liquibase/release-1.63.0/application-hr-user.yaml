@@ -1,0 +1,26 @@
+databaseChangeLog:
+  - changeSet:
+      id: 1.63.0-application-hr-user
+      author: portal
+      changes:
+        - addColumn:
+            tableName: application
+            columns:
+              - column:
+                  name: hr_user
+                  type: VARCHAR(255)
+        - addForeignKeyConstraint:
+            baseTableName: application
+            baseColumnNames: hr_user
+            referencedTableName: account
+            referencedColumnNames: username
+            constraintName: fk_application_hr_user_login
+            onDelete: SET NULL
+            onUpdate: CASCADE
+      rollback:
+        - dropForeignKeyConstraint:
+            baseTableName: application
+            constraintName: fk_application_hr_user_login
+        - dropColumn:
+            tableName: application
+            columnName: hr_user

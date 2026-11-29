@@ -1,7 +1,7 @@
 openapi: 3.0.1
 info:
   title: volunteer-portal-api
-  version: 1.48.0
+  version: 1.48.1
   contact:
     email: dev@russian.rs
     url: https://russian.rs
@@ -852,6 +852,32 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/ApplicationAssignmentRequest"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationDto"
+  /application/{id}/hr:
+    put:
+      operationId: assignHrToApplication
+      description: Assign an HR employee to the application, or clear the assignment.
+      tags:
+        - application
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplicationHrRequest"
       responses:
         "200":
           description: Success
@@ -2090,6 +2116,29 @@ components:
           minLength: 1
           maxLength: 255
           description: Employee login. Null or omitted clears the assignment.
+    ApplicationHrRequest:
+      type: object
+      properties:
+        hrUsername:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 255
+          description: HR employee login. Null or omitted clears the assignment.
+    HrUserDto:
+      type: object
+      required:
+        - username
+        - fullName
+      properties:
+        username:
+          type: string
+          nullable: false
+        fullName:
+          type: string
+          nullable: false
+        avatar:
+          $ref: "#/components/schemas/FileInfoDto"
     ApplicationDto:
       type: object
       required:
@@ -2103,6 +2152,16 @@ components:
           nullable: true
           readOnly: true
           description: Current employee login. Only a real status change or explicit assignment changes it.
+        hrUsername:
+          type: string
+          nullable: true
+          description: HR employee login. Used when assigning HR.
+        hr:
+          readOnly: true
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/HrUserDto"
+          description: HR employee with avatar. Populated on read.
         status:
           type: string
           maxLength: 50
