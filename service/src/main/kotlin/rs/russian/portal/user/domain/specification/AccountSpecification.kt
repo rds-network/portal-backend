@@ -160,16 +160,17 @@ fun programEqualPrimaryOrSecondary(programCode: String): Specification<Account> 
     require(programCode.isNotBlank()) { "programCode must be non-blank for primary-or-secondary match" }
     val normalized = programCode.lowercase()
     return Specification { root, query, builder ->
+        requireNotNull(query) { "CriteriaQuery is required for secondary-program EXISTS" }
         val infoJoin: Join<Account, UserInfo> = root.join(Account_.info, JoinType.LEFT)
         val programJoin: Join<UserInfo, Program> = infoJoin.join(UserInfo_.program, JoinType.LEFT)
         val primary = builder.equal(builder.lower(programJoin.get(Program_.code)), normalized)
 
-        val subquery = query!!.subquery(Long::class.java)
+        val subquery = query.subquery(Long::class.java)
         val usp = subquery.from(UserSecondaryProgram::class.java)
         subquery.select(builder.literal(1L))
         subquery.where(
-            builder.equal(usp.get<Int>("accountId"), root.get(Account_.id)),
-            builder.equal(builder.lower(usp.get("programCode")), normalized),
+            builder.equal(usp.get("accountId", Int::class.javaObjectType), root.get("id", Int::class.javaObjectType)),
+            builder.equal(builder.lower(usp.get("programCode", String::class.java)), normalized),
         )
         builder.or(primary, builder.exists(subquery))
     }

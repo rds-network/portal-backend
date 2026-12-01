@@ -238,7 +238,7 @@ class HeatMapAccountSpecificationTest {
             program = media,
         )
         secondaryProgramRepository.saveAndFlush(
-            UserSecondaryProgram(accountId = secondaryUrban.id!!, programCode = "URBANISM")
+            UserSecondaryProgram(accountId = 30102, programCode = "URBANISM")
         )
         saveWithContract(
             id = 30103,
