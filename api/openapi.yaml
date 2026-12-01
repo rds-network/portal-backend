@@ -1,7 +1,7 @@
 openapi: 3.0.1
 info:
   title: volunteer-portal-api
-  version: 1.50.0
+  version: 1.51.0
   contact:
     email: dev@russian.rs
     url: https://russian.rs
@@ -67,6 +67,9 @@ paths:
   /user/account/{id}/program/{code}:
     patch:
       operationId: setProgram
+      description: >
+        Первичное назначение программы (только если программа ещё не задана).
+        Смена уже назначенной программы — через POST /program-transfer.
       tags:
         - user
       parameters:
@@ -88,6 +91,56 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UserInfoDto"
+  /user/account/{id}/program-transfer:
+    post:
+      operationId: transferProgram
+      description: >
+        Перевод волонтёра на другую основную программу с записью в историю.
+        Менеджеры — без ограничений; куратор — только если текущая основная программа его.
+      tags:
+        - user
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+            nullable: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProgramTransferRequest"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserInfoDto"
+  /user/account/{id}/program-transfers:
+    get:
+      operationId: listProgramTransfers
+      description: История переводов программы волонтёра (новые сверху)
+      tags:
+        - user
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+            nullable: false
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProgramTransferDto"
   /user/account/{id}/project:
     delete:
       operationId: clearProject
@@ -1799,6 +1852,61 @@ components:
           nullable: true
           maxLength: 1000
       additionalProperties: false
+    ProgramTransferRequest:
+      type: object
+      description: Запрос на перевод основной программы
+      required:
+        - toProgramCode
+      additionalProperties: false
+      properties:
+        toProgramCode:
+          type: string
+          minLength: 1
+          description: Код новой основной программы
+          example: URBANISM
+        reason:
+          type: string
+          nullable: true
+          maxLength: 1000
+          description: Причина перевода
+        keepSecondary:
+          type: boolean
+          nullable: true
+          description: >
+            Если true — прежняя основная программа добавляется в дополнительные.
+            По умолчанию false. Код новой программы всегда убирается из secondary.
+          example: false
+    ProgramTransferDto:
+      type: object
+      description: Запись истории перевода программы
+      required:
+        - id
+        - accountId
+        - toProgramCode
+        - changedBy
+        - changedAt
+        - keepSecondary
+      properties:
+        id:
+          type: string
+          format: uuid
+        accountId:
+          type: integer
+        fromProgramCode:
+          type: string
+          nullable: true
+        toProgramCode:
+          type: string
+        changedBy:
+          type: string
+        changedAt:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          nullable: true
+        keepSecondary:
+          type: boolean
     ReportControllerRequest:
       type: object
       description: Логин того, кто принимает отчёты волонтера вне зависимости от программы

@@ -114,7 +114,7 @@ class ReportServiceAssignmentTest : AbstractIntegrationTest() {
 
     private fun setProgram(programCode: String) {
         val account = accountService.findAccountByLogin(USERNAME)!!
-        accountService.setProgram(account.id!!, programCode)
+        accountService.replacePrimaryProgram(account.id!!, programCode)
     }
 
     private fun ensureApprover(): String {

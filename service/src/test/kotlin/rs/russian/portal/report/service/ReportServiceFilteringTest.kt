@@ -186,7 +186,7 @@ class ReportServiceFilteringTest : AbstractIntegrationTest() {
 
     private fun createReportWithProgram(programCode: String, taskName: String) {
         val account = accountService.findAccountByLogin(DefaultUserFilter.USERNAME)!!
-        accountService.setProgram(account.id!!, programCode)
+        accountService.replacePrimaryProgram(account.id!!, programCode)
         val updatedAccount = accountService.findAccountByLogin(DefaultUserFilter.USERNAME)!!
 
         val report = Report(
@@ -216,7 +216,7 @@ class ReportServiceFilteringTest : AbstractIntegrationTest() {
 
     private fun createReportWithProgramAndProject(programCode: String, projectCode: String, taskName: String) {
         val account = accountService.findAccountByLogin(DefaultUserFilter.USERNAME)!!
-        accountService.setProgram(account.id!!, programCode)
+        accountService.replacePrimaryProgram(account.id!!, programCode)
         accountService.setProject(account.id!!, projectCode)
         val updatedAccount = accountService.findAccountByLogin(DefaultUserFilter.USERNAME)!!
 

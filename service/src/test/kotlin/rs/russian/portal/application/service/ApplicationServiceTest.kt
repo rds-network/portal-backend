@@ -110,7 +110,7 @@ class ApplicationServiceTest : AbstractIntegrationTest() {
     fun `update DONE should set program and project for prolongation account`() {
         val email = uniqueEmail("done-prolongation")
         val account = accountService.create(email, "Existing Volunteer")
-        accountService.setProgram(account.id!!, "MEDIA")
+        accountService.replacePrimaryProgram(account.id!!, "MEDIA")
 
         val created = applicationService.create(
             ApplicationDto(

@@ -1,0 +1,73 @@
+databaseChangeLog:
+  - changeSet:
+      id: 1.63.0-program-transfer
+      author: portal
+      changes:
+        - createTable:
+            tableName: program_transfer
+            columns:
+              - column:
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+                    primaryKeyName: pk_program_transfer
+                  name: id
+                  type: UUID
+              - column:
+                  constraints:
+                    nullable: false
+                  name: version
+                  type: DATETIME
+              - column:
+                  constraints:
+                    nullable: false
+                    referencedTableName: account
+                    referencedColumnNames: id
+                    foreignKeyName: fk_program_transfer_account
+                  name: account_id
+                  type: INT
+              - column:
+                  constraints:
+                    nullable: true
+                    referencedTableName: program
+                    referencedColumnNames: code
+                    foreignKeyName: fk_program_transfer_from_program
+                  name: from_program_code
+                  type: VARCHAR(50)
+              - column:
+                  constraints:
+                    nullable: false
+                    referencedTableName: program
+                    referencedColumnNames: code
+                    foreignKeyName: fk_program_transfer_to_program
+                  name: to_program_code
+                  type: VARCHAR(50)
+              - column:
+                  constraints:
+                    nullable: false
+                  name: changed_by
+                  type: VARCHAR(255)
+              - column:
+                  constraints:
+                    nullable: false
+                  name: changed_at
+                  type: TIMESTAMP WITH TIME ZONE
+              - column:
+                  constraints:
+                    nullable: true
+                  name: reason
+                  type: VARCHAR(1000)
+              - column:
+                  constraints:
+                    nullable: false
+                  name: keep_secondary
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+        - createIndex:
+            tableName: program_transfer
+            indexName: idx_program_transfer_account_changed
+            columns:
+              - column:
+                  name: account_id
+              - column:
+                  name: changed_at

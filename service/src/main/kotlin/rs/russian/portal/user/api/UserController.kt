@@ -11,8 +11,10 @@ import rs.russian.portal.shared.security.Authorized
 import rs.russian.portal.user.domain.enums.UserGroup.ADMIN_SSO
 import rs.russian.portal.user.domain.enums.UserGroup.ADMIN_VOLUNTEER
 import rs.russian.portal.user.mapper.UserMapper
+import rs.russian.portal.user.mapper.ProgramTransferMapper
 import rs.russian.portal.user.service.AccountService
 import rs.russian.portal.user.service.DissolutionQueueService
+import rs.russian.portal.user.service.ProgramTransferService
 import rs.russian.portal.user.service.ReportBlockService
 import rs.russian.portal.user.service.ReportControllerService
 import rs.russian.portal.user.service.SessionService
@@ -26,6 +28,8 @@ class UserController(
     private val reportBlockService: ReportBlockService,
     private val reportControllerService: ReportControllerService,
     private val dissolutionQueueService: DissolutionQueueService,
+    private val programTransferService: ProgramTransferService,
+    private val programTransferMapper: ProgramTransferMapper,
     private val sessionService: SessionService,
     private val userMapper: UserMapper,
 ) : UserApi {
@@ -81,6 +85,16 @@ class UserController(
 
     override fun clearProgram(id: Int): ResponseEntity<UserInfoDto> {
         return ResponseEntity.ok(userMapper.map(accountService.clearProgram(id).info))
+    }
+
+    override fun transferProgram(id: Int, programTransferRequest: ProgramTransferRequest): ResponseEntity<UserInfoDto> {
+        return ResponseEntity.ok(
+            userMapper.map(programTransferService.transfer(id, programTransferRequest).info)
+        )
+    }
+
+    override fun listProgramTransfers(id: Int): ResponseEntity<List<ProgramTransferDto>> {
+        return ResponseEntity.ok(programTransferMapper.mapList(programTransferService.list(id)))
     }
 
     override fun setProject(id: Int, code: String): ResponseEntity<UserInfoDto> {
