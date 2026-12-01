@@ -1,7 +1,7 @@
 openapi: 3.0.1
 info:
   title: volunteer-portal-api
-  version: 1.49.0
+  version: 1.50.0
   contact:
     email: dev@russian.rs
     url: https://russian.rs
@@ -2523,6 +2523,14 @@ components:
           type: boolean
           nullable: true
           description: Исключить волонтёров из очереди на расторжение (по умолчанию true)
+          example: true
+        includeSecondaryPrograms:
+          type: boolean
+          nullable: true
+          description: >
+            Если true и задан program — включать волонтёров с этой программой как основной
+            или дополнительной (как в чатах программы). По умолчанию false; для кураторов
+            бэкенд всегда включает secondary.
           example: true
     TicketCreateRequest:
       type: object

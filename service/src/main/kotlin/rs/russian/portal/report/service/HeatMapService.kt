@@ -58,6 +58,7 @@ class HeatMapService(
         val activeToday =
             scopedFilter.contractScope != ReportsHeatMapFilter.ContractScope.YEAR_OVERLAP
         val excludeQueued = scopedFilter.excludeDissolutionQueued != false
+        val includeSecondary = scopedFilter.includeSecondaryPrograms == true
         val accounts = userService.searchWithActiveRegularContract(
             searchQuery,
             pageRequest,
@@ -65,6 +66,7 @@ class HeatMapService(
             year = year,
             activeContractToday = activeToday,
             excludeDissolutionQueued = excludeQueued,
+            includeSecondaryPrograms = includeSecondary,
         )
         val data = reportHeatMapRepository.findVolunteerHeatmap(
             usernames = accounts.map { it.username }.toSet(),
@@ -113,6 +115,8 @@ class HeatMapService(
             project = filter.project,
             contractScope = filter.contractScope,
             excludeDissolutionQueued = filter.excludeDissolutionQueued,
+            // Curator roster: primary OR secondary for the scoped program (same as chat).
+            includeSecondaryPrograms = true,
         )
     }
 
