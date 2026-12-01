@@ -169,8 +169,8 @@ fun programEqualPrimaryOrSecondary(programCode: String): Specification<Account> 
         val usp = subquery.from(UserSecondaryProgram::class.java)
         subquery.select(builder.literal(1L))
         subquery.where(
-            builder.equal(usp.get("accountId", Int::class.javaObjectType), root.get("id", Int::class.javaObjectType)),
-            builder.equal(builder.lower(usp.get("programCode", String::class.java)), normalized),
+            builder.equal(usp.get<Int>("accountId"), root.get<Int>(Account_.ID)),
+            builder.equal(builder.lower(usp.get<String>("programCode")), normalized),
         )
         builder.or(primary, builder.exists(subquery))
     }
