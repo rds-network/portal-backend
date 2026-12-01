@@ -31,6 +31,7 @@ import rs.russian.portal.user.domain.specification.hasActiveHeatMapContract
 import rs.russian.portal.user.domain.specification.hasHeatMapContractOverlapping
 import rs.russian.portal.user.domain.specification.hasReportWithTaskInRange
 import rs.russian.portal.user.domain.specification.notDissolutionQueued
+import rs.russian.portal.user.domain.specification.programEqualPrimaryOrSecondary
 import rs.russian.portal.user.domain.specification.searchSpecification
 import rs.russian.portal.user.mapper.ContractMapper
 import rs.russian.portal.user.mapper.ResidencePermitMapper
@@ -251,6 +252,8 @@ class AccountService(
         /** true = договор действует сегодня; false = пересечение с выбранным годом (+ поиск по отчётам). */
         activeContractToday: Boolean = true,
         excludeDissolutionQueued: Boolean = true,
+        /** Primary OR secondary program (chat roster semantics). Ignored for blank «no program». */
+        includeSecondaryPrograms: Boolean = false,
     ): Page<Account> {
         val yearStart = LocalDate.of(year, 1, 1)
         val yearEnd = LocalDate.of(year, 12, 31)
@@ -266,7 +269,21 @@ class AccountService(
         if (excludeDissolutionQueued) {
             eligibility = eligibility.and(notDissolutionQueued())
         }
-        val specification = searchSpecification(query, filter).and(eligibility)
+        val membershipProgram = filter?.program?.takeIf { includeSecondaryPrograms && it.isNotBlank() }
+        val searchFilter = if (membershipProgram != null) {
+            UserSearchFilter(
+                onlyInactive = filter.onlyInactive,
+                onlyActive = filter.onlyActive,
+                project = filter.project,
+                reportBlocked = filter.reportBlocked,
+            )
+        } else {
+            filter
+        }
+        var specification = searchSpecification(query, searchFilter).and(eligibility)
+        if (membershipProgram != null) {
+            specification = specification.and(programEqualPrimaryOrSecondary(membershipProgram))
+        }
         return findAllFull(specification, convert(pageRequest))
     }
 

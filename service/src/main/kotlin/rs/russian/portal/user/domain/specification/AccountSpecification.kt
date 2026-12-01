@@ -20,6 +20,7 @@ import rs.russian.portal.user.domain.Account_
 import rs.russian.portal.user.domain.Contract
 import rs.russian.portal.user.domain.UserInfo
 import rs.russian.portal.user.domain.UserInfo_
+import rs.russian.portal.user.domain.UserSecondaryProgram
 import java.time.LocalDate
 
 fun searchSpecification(query: String, filter: UserSearchFilter?): Specification<Account> {
@@ -147,6 +148,31 @@ private fun programEqual(programCode: String) = Specification { root, _, builder
         builder.isNull(programJoin.get(Program_.code))
     } else { // Выбрать пользователей с указанной программой
         builder.equal(programJoin.get(Program_.code), programCode)
+    }
+}
+
+/**
+ * Primary OR secondary program membership (same semantics as
+ * [rs.russian.portal.user.repository.AccountRepository.findActiveByProgramCode]).
+ * Blank programCode is not supported — use [programEqual] for «no program».
+ */
+fun programEqualPrimaryOrSecondary(programCode: String): Specification<Account> {
+    require(programCode.isNotBlank()) { "programCode must be non-blank for primary-or-secondary match" }
+    val normalized = programCode.lowercase()
+    return Specification { root, query, builder ->
+        requireNotNull(query) { "CriteriaQuery is required for secondary-program EXISTS" }
+        val infoJoin: Join<Account, UserInfo> = root.join(Account_.info, JoinType.LEFT)
+        val programJoin: Join<UserInfo, Program> = infoJoin.join(UserInfo_.program, JoinType.LEFT)
+        val primary = builder.equal(builder.lower(programJoin.get(Program_.code)), normalized)
+
+        val subquery = query.subquery(Long::class.java)
+        val usp = subquery.from(UserSecondaryProgram::class.java)
+        subquery.select(builder.literal(1L))
+        subquery.where(
+            builder.equal(usp.get<Int>("accountId"), root.get<Int>(Account_.ID)),
+            builder.equal(builder.lower(usp.get<String>("programCode")), normalized),
+        )
+        builder.or(primary, builder.exists(subquery))
     }
 }
 

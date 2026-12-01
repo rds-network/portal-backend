@@ -1,6 +1,7 @@
 package rs.russian.portal.user.domain.specification
 
 import io.zonky.test.db.AutoConfigureEmbeddedDatabase
+import jakarta.persistence.EntityManager
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -14,6 +15,7 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories
 import org.springframework.test.context.ContextConfiguration
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import rs.russian.generated.model.ContractTypeEnum
+import rs.russian.generated.model.UserSearchFilter
 import rs.russian.portal.file.domain.FileInfo
 import rs.russian.portal.file.domain.listener.FileInfoListener
 import rs.russian.portal.file.service.S3Service
@@ -31,8 +33,10 @@ import rs.russian.portal.user.domain.Account
 import rs.russian.portal.user.domain.Contract
 import rs.russian.portal.user.domain.ResidencePermit
 import rs.russian.portal.user.domain.UserInfo
+import rs.russian.portal.user.domain.UserSecondaryProgram
 import rs.russian.portal.user.domain.listener.AccountEntityListener
 import rs.russian.portal.user.repository.AccountRepository
+import rs.russian.portal.user.repository.UserSecondaryProgramRepository
 import java.time.LocalDate
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -43,13 +47,16 @@ import kotlin.test.assertTrue
 class HeatMapAccountSpecificationTest {
 
     @TestConfiguration
-    @EnableJpaRepositories(basePackageClasses = [AccountRepository::class, ReportRepository::class])
+    @EnableJpaRepositories(
+        basePackageClasses = [AccountRepository::class, ReportRepository::class, UserSecondaryProgramRepository::class]
+    )
     @EntityScan(
         basePackageClasses = [
             Account::class,
             Contract::class,
             ResidencePermit::class,
             UserInfo::class,
+            UserSecondaryProgram::class,
             FileInfo::class,
             Report::class,
             Task::class,
@@ -66,6 +73,12 @@ class HeatMapAccountSpecificationTest {
 
     @Autowired
     lateinit var reportRepository: ReportRepository
+
+    @Autowired
+    lateinit var secondaryProgramRepository: UserSecondaryProgramRepository
+
+    @Autowired
+    lateinit var entityManager: EntityManager
 
     @MockitoBean
     lateinit var applicationEventPublisher: ApplicationEventPublisher
@@ -203,8 +216,66 @@ class HeatMapAccountSpecificationTest {
         assertFalse(found.contains("anna_expired_midyear_unique"))
     }
 
+    @Test
+    fun `primaryOrSecondary includes secondary URBANISM like chat roster`() {
+        val urbanism = ensureProgram("URBANISM")
+        val media = ensureProgram("MEDIA")
+
+        val primaryUrban = saveWithContract(
+            id = 30101,
+            username = "vol_primary_urban",
+            fullName = "Primary Urban",
+            start = LocalDate.of(2026, 1, 1),
+            end = LocalDate.of(2026, 12, 31),
+            program = urbanism,
+        )
+        val secondaryUrban = saveWithContract(
+            id = 30102,
+            username = "vol_secondary_urban",
+            fullName = "Secondary Urban",
+            start = LocalDate.of(2026, 1, 1),
+            end = LocalDate.of(2026, 12, 31),
+            program = media,
+        )
+        secondaryProgramRepository.saveAndFlush(
+            UserSecondaryProgram(accountId = 30102, programCode = "URBANISM")
+        )
+        saveWithContract(
+            id = 30103,
+            username = "vol_other_program",
+            fullName = "Other Program",
+            start = LocalDate.of(2026, 1, 1),
+            end = LocalDate.of(2026, 12, 31),
+            program = media,
+        )
+
+        val primaryOnly = usernames(
+            searchSpecification("", UserSearchFilter(program = "URBANISM", onlyActive = true))
+        )
+        assertTrue(primaryOnly.contains(primaryUrban.username))
+        assertFalse(primaryOnly.contains(secondaryUrban.username))
+
+        val withSecondary = usernames(
+            programEqualPrimaryOrSecondary("URBANISM").and(equalActive())
+        )
+        assertTrue(withSecondary.contains("vol_primary_urban"))
+        assertTrue(withSecondary.contains("vol_secondary_urban"))
+        assertFalse(withSecondary.contains("vol_other_program"))
+    }
+
+    private fun equalActive(): Specification<Account> =
+        searchSpecification("", UserSearchFilter(onlyActive = true))
+
     private fun usernames(spec: Specification<Account>) =
         accountRepository.findAll(spec).map { it.username }.sorted()
+
+    private fun ensureProgram(code: String): Program {
+        entityManager.find(Program::class.java, code)?.let { return it }
+        val program = Program(code = code, nameRu = code, nameEn = code, nameSr = code)
+        entityManager.persist(program)
+        entityManager.flush()
+        return program
+    }
 
     private fun saveWithContract(
         id: Int,
@@ -213,7 +284,8 @@ class HeatMapAccountSpecificationTest {
         start: LocalDate,
         end: LocalDate,
         type: ContractTypeEnum = ContractTypeEnum.REGULAR,
-    ) {
+        program: Program? = null,
+    ): Account {
         val account = Account(
             id = id,
             username = username,
@@ -221,9 +293,12 @@ class HeatMapAccountSpecificationTest {
             fullName = fullName,
             active = true,
         )
+        if (program != null) {
+            account.info = UserInfo(id = account.username, account = account, program = program)
+        }
         account.contracts.add(
             Contract(account = account, startDate = start, endDate = end, type = type)
         )
-        accountRepository.saveAndFlush(account)
+        return accountRepository.saveAndFlush(account)
     }
 }
