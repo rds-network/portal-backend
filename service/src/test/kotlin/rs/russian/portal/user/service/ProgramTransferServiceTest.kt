@@ -152,8 +152,7 @@ class ProgramTransferServiceTest {
         toProgramCode: String,
         reason: String? = null,
         keepSecondary: Boolean? = null,
-    ) = ProgramTransferRequest().apply {
-        this.toProgramCode = toProgramCode
+    ) = ProgramTransferRequest(toProgramCode = toProgramCode).apply {
         this.reason = reason
         this.keepSecondary = keepSecondary
     }
