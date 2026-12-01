@@ -30,7 +30,9 @@ class AccountServiceTest : AbstractIntegrationTest() {
             ?: throw IllegalStateException("Default user not created")
         accountLogin = account.username
 
-        accountService.setProgram(account.id!!, "IT")
+        if (account.info?.program == null) {
+            accountService.setProgram(account.id!!, "IT")
+        }
     }
 
 

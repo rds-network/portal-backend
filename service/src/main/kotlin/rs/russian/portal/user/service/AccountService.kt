@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import rs.russian.generated.model.*
 import rs.russian.portal.file.service.FileService
+import rs.russian.portal.program.domain.Program
 import rs.russian.portal.program.repository.ProgramRepository
 import rs.russian.portal.program.repository.ProjectRepository
 import rs.russian.portal.shared.exception.InvalidRequestException
@@ -26,7 +27,9 @@ import rs.russian.portal.user.EkomapaVolunteerCode
 import rs.russian.portal.user.domain.Account
 import rs.russian.portal.user.domain.ResidencePermit
 import rs.russian.portal.user.domain.UserInfo
+import rs.russian.portal.user.domain.UserSecondaryProgram
 import rs.russian.portal.user.domain.enums.DepersonalizationStatus
+import rs.russian.portal.user.domain.enums.UserGroup
 import rs.russian.portal.user.domain.specification.hasActiveHeatMapContract
 import rs.russian.portal.user.domain.specification.hasHeatMapContractOverlapping
 import rs.russian.portal.user.domain.specification.hasReportWithTaskInRange
@@ -384,16 +387,37 @@ class AccountService(
         return account
     }
 
+    /**
+     * Первичное назначение программы. Если программа уже есть — [ProgramTransferService.transfer].
+     */
     @Transactional
     fun setProgram(id: Int, code: String): Account {
         val account = getAccount(id)
         val userInfo = account.info ?: UserInfo.default(account)
+        if (userInfo.program != null) {
+            throw InvalidRequestException("Program already set; use program-transfer to change it")
+        }
 
         val program = programRepository.findByCode(code)
-            ?: throw IllegalArgumentException("Program with code: $code not found!")
+            ?: throw InvalidRequestException("Program with code: $code not found!")
+
+        return applyPrimaryProgram(account, program, previousProgramCode = null, keepPreviousAsSecondary = false)
+    }
+
+    /**
+     * Общий путь смены основной программы: project mismatch clear, secondary cleanup, optional keep previous.
+     */
+    @Transactional
+    fun applyPrimaryProgram(
+        account: Account,
+        program: Program,
+        previousProgramCode: String?,
+        keepPreviousAsSecondary: Boolean,
+    ): Account {
+        val accountId = account.id ?: throw InvalidRequestException("Account id is required")
+        val userInfo = account.info ?: UserInfo.default(account)
 
         userInfo.program = program
-
         userInfo.project?.let { project ->
             if (project.program.code != program.code) {
                 userInfo.project = null
@@ -401,7 +425,20 @@ class AccountService(
         }
 
         // Основная программа не может одновременно числиться дополнительной.
-        secondaryProgramRepository.deleteByAccountIdAndProgramCodeIgnoreCase(id, program.code)
+        secondaryProgramRepository.deleteByAccountIdAndProgramCodeIgnoreCase(accountId, program.code)
+
+        if (keepPreviousAsSecondary &&
+            !previousProgramCode.isNullOrBlank() &&
+            !previousProgramCode.equals(program.code, ignoreCase = true)
+        ) {
+            val already = secondaryProgramRepository.findAllByAccountIdOrderByProgramCodeAsc(accountId)
+                .any { it.programCode.equals(previousProgramCode, ignoreCase = true) }
+            if (!already) {
+                secondaryProgramRepository.save(
+                    UserSecondaryProgram(accountId = accountId, programCode = previousProgramCode)
+                )
+            }
+        }
 
         account.info = userInfo
         return account
@@ -413,6 +450,7 @@ class AccountService(
      */
     @Transactional
     fun clearProgram(id: Int): Account {
+        assertManager()
         val account = getAccount(id)
         val userInfo = account.info ?: UserInfo.default(account)
 
@@ -440,12 +478,37 @@ class AccountService(
         val userInfo = account.info ?: UserInfo.default(account)
 
         val project = projectRepository.findByCode(code)
-            ?: throw IllegalArgumentException("Project with code: $code not found!")
+            ?: throw InvalidRequestException("Project with code: $code not found!")
 
-        userInfo.project = project
-        userInfo.program = project.program
-        account.info = userInfo
+        val currentProgram = userInfo.program
+        if (currentProgram != null &&
+            !currentProgram.code.equals(project.program.code, ignoreCase = true)
+        ) {
+            throw InvalidRequestException(
+                "Project belongs to ${project.program.code}; transfer program first"
+            )
+        }
+
+        if (currentProgram == null) {
+            // Онбординг: проект задаёт и программу.
+            applyPrimaryProgram(
+                account = account,
+                program = project.program,
+                previousProgramCode = null,
+                keepPreviousAsSecondary = false,
+            )
+        }
+        val info = account.info ?: UserInfo.default(account)
+        info.project = project
+        account.info = info
         return account
+    }
+
+    private fun assertManager() {
+        val current = getCurrentAccount()
+        if (current.groups.none { it in PROGRAM_MANAGERS }) {
+            throw NotAuthorizedException()
+        }
     }
 
     @Transactional
@@ -497,5 +560,11 @@ class AccountService(
 
     companion object {
         private val log = LoggerFactory.getLogger(AccountService::class.java)
+        private val PROGRAM_MANAGERS = setOf(
+            UserGroup.ADMIN,
+            UserGroup.ADMIN_VOLUNTEER,
+            UserGroup.ADMIN_SSO,
+            UserGroup.MAIN_VOLUNTEER,
+        )
     }
 }
