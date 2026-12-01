@@ -58,7 +58,7 @@ class ProgramTransferServiceTest {
         every { programTransferRepository.save(any()) } answers { firstArg() }
         every {
             accountService.applyPrimaryProgram(volunteer, urbanism, "IT", false)
-        } returns volunteer.withProgram("URBANISM")
+        } answers { account(10, "vol").withProgram("URBANISM") }
 
         service.transfer(10, request("URBANISM", reason = "move"))
 
@@ -90,7 +90,7 @@ class ProgramTransferServiceTest {
         every { programTransferRepository.save(any()) } answers { firstArg() }
         every {
             accountService.applyPrimaryProgram(any(), any(), any(), any())
-        } returns volunteer.withProgram("MEDIA")
+        } answers { account(10, "vol").withProgram("MEDIA") }
 
         service.transfer(10, request("MEDIA", keepSecondary = true))
 

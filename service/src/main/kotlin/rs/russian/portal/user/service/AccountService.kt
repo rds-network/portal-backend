@@ -530,6 +530,29 @@ class AccountService(
         return account
     }
 
+    /**
+     * Онбординг заявок: выставить проект и при необходимости сменить программу без истории перевода.
+     */
+    @Transactional
+    fun assignProjectFromApplication(id: Int, code: String): Account {
+        val account = getAccount(id)
+        val project = projectRepository.findByCode(code)
+            ?: throw InvalidRequestException("Project with code: $code not found!")
+        val previous = account.info?.program?.code
+        if (previous == null || !previous.equals(project.program.code, ignoreCase = true)) {
+            applyPrimaryProgram(
+                account = account,
+                program = project.program,
+                previousProgramCode = previous,
+                keepPreviousAsSecondary = false,
+            )
+        }
+        val info = account.info ?: UserInfo.default(account)
+        info.project = project
+        account.info = info
+        return account
+    }
+
     private fun assertManager() {
         val current = getCurrentAccount()
         if (current.groups.none { it in PROGRAM_MANAGERS }) {
