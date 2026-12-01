@@ -389,12 +389,17 @@ class AccountService(
 
     /**
      * Первичное назначение программы. Если программа уже есть — [ProgramTransferService.transfer].
+     * Повтор с тем же кодом — no-op.
      */
     @Transactional
     fun setProgram(id: Int, code: String): Account {
         val account = getAccount(id)
         val userInfo = account.info ?: UserInfo.default(account)
-        if (userInfo.program != null) {
+        val existing = userInfo.program?.code
+        if (existing != null) {
+            if (existing.equals(code, ignoreCase = true)) {
+                return account
+            }
             throw InvalidRequestException("Program already set; use program-transfer to change it")
         }
 
@@ -402,6 +407,27 @@ class AccountService(
             ?: throw InvalidRequestException("Program with code: $code not found!")
 
         return applyPrimaryProgram(account, program, previousProgramCode = null, keepPreviousAsSecondary = false)
+    }
+
+    /**
+     * Смена основной программы без записи в историю (онбординг заявки / тесты).
+     * Ручные переводы кураторов и менеджеров — через [ProgramTransferService].
+     */
+    @Transactional
+    fun replacePrimaryProgram(id: Int, code: String): Account {
+        val account = getAccount(id)
+        val program = programRepository.findByCode(code)
+            ?: throw InvalidRequestException("Program with code: $code not found!")
+        val previous = account.info?.program?.code
+        if (previous != null && previous.equals(program.code, ignoreCase = true)) {
+            return account
+        }
+        return applyPrimaryProgram(
+            account = account,
+            program = program,
+            previousProgramCode = previous,
+            keepPreviousAsSecondary = false,
+        )
     }
 
     /**

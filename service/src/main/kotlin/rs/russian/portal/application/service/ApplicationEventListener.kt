@@ -137,7 +137,7 @@ class ApplicationEventListener(
     ) {
         when {
             application.project != null -> accountService.setProject(accountId, application.project!!.code)
-            application.program != null -> accountService.setProgram(accountId, application.program!!.code)
+            application.program != null -> accountService.replacePrimaryProgram(accountId, application.program!!.code)
         }
     }
 

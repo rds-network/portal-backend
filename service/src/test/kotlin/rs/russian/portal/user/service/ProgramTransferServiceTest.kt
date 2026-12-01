@@ -60,7 +60,7 @@ class ProgramTransferServiceTest {
             accountService.applyPrimaryProgram(volunteer, urbanism, "IT", false)
         } returns volunteer.withProgram("URBANISM")
 
-        service.transfer(10, ProgramTransferRequest(toProgramCode = "URBANISM", reason = "ЧГ"))
+        service.transfer(10, request("URBANISM", reason = "move"))
 
         verify {
             programTransferRepository.save(
@@ -69,7 +69,7 @@ class ProgramTransferServiceTest {
                         it.fromProgramCode == "IT" &&
                         it.toProgramCode == "URBANISM" &&
                         it.changedBy == "manager" &&
-                        it.reason == "ЧГ" &&
+                        it.reason == "move" &&
                         !it.keepSecondary
                 }
             )
@@ -82,15 +82,17 @@ class ProgramTransferServiceTest {
         val volunteer = account(10, "vol").withProgram("IT")
         val curator = account(2, "curator", setOf(UserGroup.VOLUNTEER))
         val media = program("MEDIA")
+        every { currentUserLogin() } returns "curator"
         every { accountService.getAccount(10) } returns volunteer
         every { accountService.getCurrentAccount() } returns curator
-        every { programCuratorService.programCodesOf("curator") } returns listOf("IT")
+        every { programCuratorService.programCodesOf(any()) } returns listOf("IT")
         every { programRepository.findByCode("MEDIA") } returns media
         every { programTransferRepository.save(any()) } answers { firstArg() }
-        every { accountService.applyPrimaryProgram(any(), any(), any(), any()) } returns volunteer.withProgram("MEDIA")
-        every { currentUserLogin() } returns "curator"
+        every {
+            accountService.applyPrimaryProgram(any(), any(), any(), any())
+        } returns volunteer.withProgram("MEDIA")
 
-        service.transfer(10, ProgramTransferRequest(toProgramCode = "MEDIA", keepSecondary = true))
+        service.transfer(10, request("MEDIA", keepSecondary = true))
 
         verify { accountService.applyPrimaryProgram(volunteer, media, "IT", true) }
     }
@@ -99,13 +101,13 @@ class ProgramTransferServiceTest {
     fun `curator of other program is denied`() {
         val volunteer = account(10, "vol").withProgram("IT")
         val curator = account(2, "curator", setOf(UserGroup.VOLUNTEER))
+        every { currentUserLogin() } returns "curator"
         every { accountService.getAccount(10) } returns volunteer
         every { accountService.getCurrentAccount() } returns curator
-        every { programCuratorService.programCodesOf("curator") } returns listOf("MEDIA")
-        every { currentUserLogin() } returns "curator"
+        every { programCuratorService.programCodesOf(any()) } returns listOf("MEDIA")
 
         assertThrows<NotAuthorizedException> {
-            service.transfer(10, ProgramTransferRequest(toProgramCode = "MEDIA"))
+            service.transfer(10, request("MEDIA"))
         }
     }
 
@@ -118,7 +120,7 @@ class ProgramTransferServiceTest {
         every { programRepository.findByCode("IT") } returns program("IT")
 
         assertThrows<InvalidRequestException> {
-            service.transfer(10, ProgramTransferRequest(toProgramCode = "IT"))
+            service.transfer(10, request("IT"))
         }
     }
 
@@ -131,7 +133,7 @@ class ProgramTransferServiceTest {
         every { programRepository.findByCode("IT") } returns program("IT")
 
         val ex = assertThrows<InvalidRequestException> {
-            service.transfer(10, ProgramTransferRequest(toProgramCode = "IT"))
+            service.transfer(10, request("IT"))
         }
         assertTrue(ex.message!!.contains("setProgram"))
     }
@@ -144,6 +146,16 @@ class ProgramTransferServiceTest {
         every { programTransferRepository.findAllByAccountIdOrderByChangedAtDesc(10) } returns emptyList()
 
         assertEquals(emptyList<ProgramTransfer>(), service.list(10))
+    }
+
+    private fun request(
+        toProgramCode: String,
+        reason: String? = null,
+        keepSecondary: Boolean? = null,
+    ) = ProgramTransferRequest().apply {
+        this.toProgramCode = toProgramCode
+        this.reason = reason
+        this.keepSecondary = keepSecondary
     }
 
     private fun account(id: Int, username: String, groups: Set<UserGroup> = setOf(UserGroup.VOLUNTEER)) =

@@ -31,7 +31,7 @@ class AccountServiceTest : AbstractIntegrationTest() {
         accountLogin = account.username
 
         if (account.info?.program == null) {
-            accountService.setProgram(account.id!!, "IT")
+            accountService.replacePrimaryProgram(account.id!!, "IT")
         }
     }
 

@@ -47,7 +47,7 @@ class ReportServiceCreateTest : AbstractIntegrationTest() {
     @Test
     fun `createReport should autopopulate program when user has program assigned`() {
         val account = accountService.findAccountByLogin(DefaultUserFilter.USERNAME)!!
-        accountService.setProgram(account.id!!, "IT")
+        accountService.replacePrimaryProgram(account.id!!, "IT")
 
         val reportDto = createTestReportDto("IT Test Task")
         val createdReport = reportService.createReport(reportDto)
@@ -71,7 +71,7 @@ class ReportServiceCreateTest : AbstractIntegrationTest() {
     @Test
     fun `createReport should autopopulate both program and project when user has both assigned`() {
         val account = accountService.findAccountByLogin(DefaultUserFilter.USERNAME)!!
-        accountService.setProgram(account.id!!, "IT")
+        accountService.replacePrimaryProgram(account.id!!, "IT")
         accountService.setProject(account.id!!, "FORMS")
 
         val reportDto = createTestReportDto("IT Forms Test Task")
@@ -96,12 +96,12 @@ class ReportServiceCreateTest : AbstractIntegrationTest() {
     @Test
     fun `createReport should preserve user assignments at creation time`() {
         val account = accountService.findAccountByLogin(DefaultUserFilter.USERNAME)!!
-        accountService.setProgram(account.id!!, "MEDIA")
+        accountService.replacePrimaryProgram(account.id!!, "MEDIA")
 
         val reportDto1 = createTestReportDto("Media Test Task")
         val createdReport1 = reportService.createReport(reportDto1)
 
-        accountService.setProgram(account.id!!, "IT")
+        accountService.replacePrimaryProgram(account.id!!, "IT")
 
         val reportDto2 = createTestReportDto("IT Test Task")
         val createdReport2 = reportService.createReport(reportDto2)

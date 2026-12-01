@@ -49,7 +49,7 @@ class ReportServiceTest : AbstractIntegrationTest() {
             ?: throw IllegalStateException("Default user not created")
         accountLogin = account.username
 
-        account = accountService.setProgram(account.id!!, "IT")
+        account = accountService.replacePrimaryProgram(account.id!!, "IT")
 
         val report = Report(
             account = account,
