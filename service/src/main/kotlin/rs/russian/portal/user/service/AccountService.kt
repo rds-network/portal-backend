@@ -27,8 +27,10 @@ import rs.russian.portal.user.domain.Account
 import rs.russian.portal.user.domain.ResidencePermit
 import rs.russian.portal.user.domain.UserInfo
 import rs.russian.portal.user.domain.enums.DepersonalizationStatus
+import rs.russian.portal.user.domain.specification.hasActiveHeatMapContract
 import rs.russian.portal.user.domain.specification.hasHeatMapContractOverlapping
 import rs.russian.portal.user.domain.specification.hasReportWithTaskInRange
+import rs.russian.portal.user.domain.specification.notDissolutionQueued
 import rs.russian.portal.user.domain.specification.searchSpecification
 import rs.russian.portal.user.mapper.ContractMapper
 import rs.russian.portal.user.mapper.ResidencePermitMapper
@@ -246,14 +248,23 @@ class AccountService(
         pageRequest: PageRequest,
         filter: UserSearchFilter?,
         year: Int = LocalDate.now().year,
+        /** true = договор действует сегодня; false = пересечение с выбранным годом (+ поиск по отчётам). */
+        activeContractToday: Boolean = true,
+        excludeDissolutionQueued: Boolean = true,
     ): Page<Account> {
-        // Heatmap list: REGULAR/ASSOCIATED overlapping the selected year (not only "today").
-        // Name search also unions people who already have reports in that year.
         val yearStart = LocalDate.of(year, 1, 1)
         val yearEnd = LocalDate.of(year, 12, 31)
-        var eligibility = hasHeatMapContractOverlapping(yearStart, yearEnd)
-        if (query.isNotBlank()) {
-            eligibility = eligibility.or(hasReportWithTaskInRange(yearStart, yearEnd))
+        var eligibility = if (activeContractToday) {
+            hasActiveHeatMapContract(LocalDate.now())
+        } else {
+            var yearEligibility = hasHeatMapContractOverlapping(yearStart, yearEnd)
+            if (query.isNotBlank()) {
+                yearEligibility = yearEligibility.or(hasReportWithTaskInRange(yearStart, yearEnd))
+            }
+            yearEligibility
+        }
+        if (excludeDissolutionQueued) {
+            eligibility = eligibility.and(notDissolutionQueued())
         }
         val specification = searchSpecification(query, filter).and(eligibility)
         return findAllFull(specification, convert(pageRequest))

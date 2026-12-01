@@ -89,6 +89,12 @@ fun hasActiveRegularContract(on: LocalDate = LocalDate.now()): Specification<Acc
 fun hasActiveHeatMapContract(on: LocalDate = LocalDate.now()): Specification<Account> =
     hasHeatMapContractOverlapping(on, on)
 
+/** Не в очереди на расторжение (МВД / модератор). */
+fun notDissolutionQueued(): Specification<Account> =
+    Specification { root, _, cb ->
+        cb.isNull(root.get<Any>("dissolutionQueuedAt"))
+    }
+
 /**
  * REGULAR/ASSOCIATED договор пересекается с интервалом [from, to]
  * (startDate <= to AND endDate >= from).

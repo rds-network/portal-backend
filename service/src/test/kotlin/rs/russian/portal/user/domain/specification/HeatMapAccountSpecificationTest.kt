@@ -189,6 +189,20 @@ class HeatMapAccountSpecificationTest {
         assertFalse(found.contains("anna_prev_year_unique"))
     }
 
+    @Test
+    fun `notDissolutionQueued excludes queued accounts`() {
+        val queued = accountRepository.findByUsername("anna_expired_midyear_unique").orElseThrow()
+        queued.dissolutionQueuedAt = java.time.OffsetDateTime.parse("2026-10-01T10:00:00Z")
+        queued.dissolutionQueuedBy = "moderator"
+        accountRepository.saveAndFlush(queued)
+
+        val found = usernames(
+            hasHeatMapContractOverlapping(year2026.first, year2026.second).and(notDissolutionQueued())
+        )
+        assertTrue(found.contains("anna_active_unique"))
+        assertFalse(found.contains("anna_expired_midyear_unique"))
+    }
+
     private fun usernames(spec: Specification<Account>) =
         accountRepository.findAll(spec).map { it.username }.sorted()
 

@@ -55,11 +55,16 @@ class HeatMapService(
     ): ReportsHeatMapPageResponse {
         val scopedFilter = resolveHeatMapFilter(filter)
         val year = scopedFilter.year ?: now().year
+        val activeToday =
+            scopedFilter.contractScope != ReportsHeatMapFilter.ContractScope.YEAR_OVERLAP
+        val excludeQueued = scopedFilter.excludeDissolutionQueued != false
         val accounts = userService.searchWithActiveRegularContract(
             searchQuery,
             pageRequest,
             UserSearchFilter(program = scopedFilter.program, project = scopedFilter.project, onlyActive = true),
             year = year,
+            activeContractToday = activeToday,
+            excludeDissolutionQueued = excludeQueued,
         )
         val data = reportHeatMapRepository.findVolunteerHeatmap(
             usernames = accounts.map { it.username }.toSet(),
@@ -106,6 +111,8 @@ class HeatMapService(
             year = filter.year,
             program = program,
             project = filter.project,
+            contractScope = filter.contractScope,
+            excludeDissolutionQueued = filter.excludeDissolutionQueued,
         )
     }
 

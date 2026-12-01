@@ -1,7 +1,7 @@
 openapi: 3.0.1
 info:
   title: volunteer-portal-api
-  version: 1.48.0
+  version: 1.49.0
   contact:
     email: dev@russian.rs
     url: https://russian.rs
@@ -2509,6 +2509,21 @@ components:
           nullable: true
           description: Показывать только пользователей по указанному проекту, пустая строка значит показать пользователей без проекта
           example: "DESIGN_3D"
+        contractScope:
+          type: string
+          nullable: true
+          description: >
+            ACTIVE_TODAY (по умолчанию) — только с договором REGULAR/ASSOCIATED, действующим сегодня.
+            YEAR_OVERLAP — любой договор, пересекающий выбранный год (включая уже закончившиеся).
+          enum:
+            - ACTIVE_TODAY
+            - YEAR_OVERLAP
+          example: ACTIVE_TODAY
+        excludeDissolutionQueued:
+          type: boolean
+          nullable: true
+          description: Исключить волонтёров из очереди на расторжение (по умолчанию true)
+          example: true
     TicketCreateRequest:
       type: object
       required:
