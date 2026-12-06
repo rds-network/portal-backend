@@ -18,7 +18,9 @@ import java.time.format.DateTimeFormatter
  * Irreversibly scrubs a volunteer's personal data once the retention period expires: clears identifying
  * fields, deletes residence permits and attached files (cascade to S3), scrubs the volunteer's applications
  * (matched by the original email), and flips status to [DepersonalizationStatus.DEPERSONALIZED]. Non-personal
- * data (contracts, program, project) is kept for statistics — see .tasks/37-depersonalization/Analysis.md.
+ * data (contracts, program, project) is kept for statistics, as are demographic fields (gender, city,
+ * birthDate) so that historical aggregations (city breakdown, age slices, gender split) remain intact —
+ * see .tasks/37-depersonalization/Analysis.md.
  *
  * Scrubbing and the admin notification share one transaction (transactional outbox), so the notice is
  * enqueued iff the account is depersonalized; on failure everything rolls back and the next run retries.
@@ -56,13 +58,10 @@ class AccountDepersonalizationService(
 
         account.info?.let { info ->
             info.avatar = null
-            info.city = null
             info.postalCode = null
             info.address = null
-            info.birthDate = null
             info.telegram = null
             info.phone = null
-            info.gender = null
         }
 
         account.fullName = DEPERSONALIZED_FULL_NAME
