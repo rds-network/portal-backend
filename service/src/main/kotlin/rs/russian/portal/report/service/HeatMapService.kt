@@ -14,6 +14,7 @@ import rs.russian.portal.user.domain.Account
 import rs.russian.portal.user.domain.enums.UserGroup.ADMIN
 import rs.russian.portal.user.domain.enums.UserGroup.ADMIN_SSO
 import rs.russian.portal.user.domain.enums.UserGroup.ADMIN_VOLUNTEER
+import rs.russian.portal.user.domain.enums.UserGroup.INTERVIEWER
 import rs.russian.portal.user.domain.enums.UserGroup.MAIN_VOLUNTEER
 import rs.russian.portal.user.mapper.UserMapper
 import rs.russian.portal.user.service.AccountService
@@ -87,8 +88,8 @@ class HeatMapService(
 
     private fun resolveHeatMapFilter(filter: ReportsHeatMapFilter): ReportsHeatMapFilter {
         val roles = currentUserRoles() ?: throw NotAuthorizedException()
-        val managers = setOf(ADMIN, ADMIN_VOLUNTEER, ADMIN_SSO, MAIN_VOLUNTEER)
-        if (roles.any { it in managers }) {
+        val viewerRoles = setOf(ADMIN, ADMIN_VOLUNTEER, ADMIN_SSO, MAIN_VOLUNTEER, INTERVIEWER)
+        if (roles.any { it in viewerRoles }) {
             return filter
         }
 

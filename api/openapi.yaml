@@ -783,7 +783,7 @@ paths:
                 $ref: "#/components/schemas/VolunteerHeatMapItem"
     post:
       operationId: getVolunteerHeatMap
-      description: Тепловая карта отчетов для администраторов
+      description: Тепловая карта отчетов волонтеров. Доступна администраторам, главным волонтерам и интервьюерам. Кураторы видят карту своих программ.
       tags:
         - report-heat-map
       parameters:
