@@ -73,21 +73,31 @@ class AccountDepersonalizationServiceTest {
     }
 
     @Test
-    fun `depersonalize nulls personal info fields and removes avatar`() {
+    fun `depersonalize nulls personal contact and location fields and removes avatar`() {
         val account = fullAccount()
         every { accountRepository.findById(account.id!!) } returns Optional.of(account)
 
         service.depersonalize(account.id!!, emptyList(), THRESHOLD)
 
         val info = account.info!!
-        assertNull(info.city)
         assertNull(info.postalCode)
         assertNull(info.address)
-        assertNull(info.birthDate)
         assertNull(info.telegram)
         assertNull(info.phone)
-        assertNull(info.gender)
         assertNull(info.avatar)
+    }
+
+    @Test
+    fun `depersonalize preserves statistical demographic fields`() {
+        val account = fullAccount()
+        every { accountRepository.findById(account.id!!) } returns Optional.of(account)
+
+        service.depersonalize(account.id!!, emptyList(), THRESHOLD)
+
+        val info = account.info!!
+        assertEquals("Belgrade", info.city)
+        assertEquals(LocalDate.of(1990, 1, 1), info.birthDate)
+        assertEquals(Gender.MALE, info.gender)
     }
 
     @Test
@@ -191,6 +201,11 @@ class AccountDepersonalizationServiceTest {
             phone = "+381600000000",
             passport = "1234567890",
             bio = "activist since 2010",
+            gender = Gender.FEMALE,
+            city = "Belgrade",
+            birthDate = LocalDate.of(1995, 6, 15),
+            citizenship = "RU",
+            occupation = "teacher",
         )
         application.notes.add(
             Note(
@@ -205,13 +220,20 @@ class AccountDepersonalizationServiceTest {
 
         service.depersonalize(account.id!!, emptyList(), THRESHOLD)
 
+        // Personal identifiers are scrubbed.
         assertEquals("depersonalized@deleted.local", application.email)
         assertNull(application.passport)
         assertNull(application.phone)
         assertNull(application.bio)
         assertTrue(application.notes.isEmpty())
-        // Structural/statistical fields are preserved.
+        // Structural fields are preserved.
         assertEquals(ApplicationStatus.DONE, application.status)
+        // Statistical demographic fields are preserved for historical aggregations.
+        assertEquals(Gender.FEMALE, application.gender)
+        assertEquals("Belgrade", application.city)
+        assertEquals(LocalDate.of(1995, 6, 15), application.birthDate)
+        assertEquals("RU", application.citizenship)
+        assertEquals("teacher", application.occupation)
         verify { applicationRepository.saveAll(listOf(application)) }
     }
 

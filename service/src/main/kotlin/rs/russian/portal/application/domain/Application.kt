@@ -99,27 +99,23 @@ class Application(
 
     /**
      * Irreversibly scrubs the applicant's personal data, mirroring account depersonalization. Structural
-     * and statistical fields (status, type, created, contract dates/type, program, project) are kept so the
-     * application funnel still aggregates; free-text, contact and identifying fields are cleared and the
-     * moderation notes (which may quote personal data) are removed.
+     * and statistical fields (status, type, created, contract dates/type, program, project, gender, city,
+     * birthDate, citizenship, occupation) are kept so historical statistics remain intact; free-text,
+     * contact and identifying fields are cleared and moderation notes (which may quote personal data)
+     * are removed.
      */
     fun depersonalize() {
         email = DEPERSONALIZED_EMAIL
         name = DEPERSONALIZED_NAME
         patronymic = null
-        birthDate = null
         passport = null
-        citizenship = null
         telegram = null
         inSerbia = null
         enterDate = null
-        city = null
         postalCode = null
         address = null
         phone = null
         residenceRequired = null
-        occupation = null
-        gender = null
         hasExperience = null
         experience = null
         languages = null
