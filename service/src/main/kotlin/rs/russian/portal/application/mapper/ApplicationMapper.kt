@@ -74,6 +74,8 @@ abstract class ApplicationMapper {
     @Mapping(target = "lastUpdate", source = "version")
     abstract fun toDto(application: Application): ApplicationDto
 
+    // Публичная страница статуса. Причина отказа остаётся в карточке сотрудника.
+    @Mapping(target = "refuseReason", ignore = true)
     @Mapping(target = "progress", source = "status")
     @Mapping(target = "terminated", source = "status")
     @Mapping(target = "lastUpdate", source = "version")
