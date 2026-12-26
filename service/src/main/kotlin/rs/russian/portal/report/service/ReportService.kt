@@ -79,6 +79,7 @@ class ReportService(
             project = currentAccount.info?.project
         )
         requireCustomers(reportDto, currentAccount)
+        MaterialLinkPolicy.requireMaterialLinks(report.project?.code, reportDto.tasks)
         val tasks = reportDto.tasks.map { taskDto ->
             reportMapper.map(taskDto, report).also { task ->
                 task.customer = accountService.findAccountByLogin(taskDto.customer)
@@ -124,6 +125,7 @@ class ReportService(
             }
         }
         refreshAssignment(report, reportDto, editor)
+        MaterialLinkPolicy.requireMaterialLinks(report.project?.code, reportDto.tasks)
         report.status = ReportStatus.CREATED
         report.submittedAt = OffsetDateTime.now()
         report.acceptedAt = null
