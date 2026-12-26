@@ -131,4 +131,5 @@ databaseChangeLog:
       file: liquibase/release-1.63.0/_changelog.yaml
   - include:
       file: liquibase/release-1.64.0/_changelog.yaml
-
+  - include:
+      file: liquibase/release-1.65.0/_changelog.yaml
