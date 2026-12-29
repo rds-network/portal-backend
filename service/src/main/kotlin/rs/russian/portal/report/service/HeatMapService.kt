@@ -68,6 +68,7 @@ class HeatMapService(
             activeContractToday = activeToday,
             excludeDissolutionQueued = excludeQueued,
             includeSecondaryPrograms = includeSecondary,
+            onlyDissolutionQueued = scopedFilter.onlyDissolutionQueued == true,
         )
         val data = reportHeatMapRepository.findVolunteerHeatmap(
             usernames = accounts.map { it.username }.toSet(),
@@ -116,6 +117,7 @@ class HeatMapService(
             project = filter.project,
             contractScope = filter.contractScope,
             excludeDissolutionQueued = filter.excludeDissolutionQueued,
+            onlyDissolutionQueued = filter.onlyDissolutionQueued,
             // Curator roster: primary OR secondary for the scoped program (same as chat).
             includeSecondaryPrograms = true,
         )

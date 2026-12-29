@@ -214,6 +214,12 @@ class HeatMapAccountSpecificationTest {
         )
         assertTrue(found.contains("anna_active_unique"))
         assertFalse(found.contains("anna_expired_midyear_unique"))
+
+        val onlyQueued = usernames(
+            hasHeatMapContractOverlapping(year2026.first, year2026.second).and(dissolutionQueued())
+        )
+        assertTrue(onlyQueued.contains("anna_expired_midyear_unique"))
+        assertFalse(onlyQueued.contains("anna_active_unique"))
     }
 
     @Test

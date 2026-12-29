@@ -30,6 +30,7 @@ import rs.russian.portal.user.domain.UserInfo
 import rs.russian.portal.user.domain.UserSecondaryProgram
 import rs.russian.portal.user.domain.enums.DepersonalizationStatus
 import rs.russian.portal.user.domain.enums.UserGroup
+import rs.russian.portal.user.domain.specification.dissolutionQueued
 import rs.russian.portal.user.domain.specification.hasActiveHeatMapContract
 import rs.russian.portal.user.domain.specification.hasHeatMapContractOverlapping
 import rs.russian.portal.user.domain.specification.hasReportWithTaskInRange
@@ -257,6 +258,8 @@ class AccountService(
         excludeDissolutionQueued: Boolean = true,
         /** Primary OR secondary program (chat roster semantics). Ignored for blank «no program». */
         includeSecondaryPrograms: Boolean = false,
+        /** Только очередь на расторжение; важнее excludeDissolutionQueued. */
+        onlyDissolutionQueued: Boolean = false,
     ): Page<Account> {
         val yearStart = LocalDate.of(year, 1, 1)
         val yearEnd = LocalDate.of(year, 12, 31)
@@ -269,7 +272,9 @@ class AccountService(
             }
             yearEligibility
         }
-        if (excludeDissolutionQueued) {
+        if (onlyDissolutionQueued) {
+            eligibility = eligibility.and(dissolutionQueued())
+        } else if (excludeDissolutionQueued) {
             eligibility = eligibility.and(notDissolutionQueued())
         }
         val membershipProgram = filter?.program?.takeIf { includeSecondaryPrograms && it.isNotBlank() }
