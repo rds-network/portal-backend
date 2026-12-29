@@ -7,6 +7,7 @@ import org.springframework.stereotype.Repository
 import rs.russian.portal.inbox.api.OverdueWeekDto
 import rs.russian.portal.inbox.api.ReportOverdueDto
 import rs.russian.portal.inbox.domain.InboxThread
+import java.time.LocalDate
 
 @Repository
 class ReportOverdueJdbc(
@@ -14,9 +15,12 @@ class ReportOverdueJdbc(
     private val mapper: ObjectMapper,
 ) {
 
-    /** Обычный договор, не ассоциированный, 6+ закрытых недель без отчёта и без отпуска на всю неделю. */
-    fun findUsernamesWithAbsences(minAbsences: Int = 6): List<String> =
-        jdbc.query(ABSENCE_SQL, { rs, _ -> rs.getString("username") }, minAbsences)
+    /**
+     * Обычный договор, не ассоциированный, 6+ закрытых недель без отчёта и без отпуска на всю неделю.
+     * Без тех, у кого норма за закрытые недели года уже отработана, и без снятых с очереди вручную.
+     */
+    fun findUsernamesWithAbsences(minAbsences: Int = 6, today: LocalDate = LocalDate.now()): List<String> =
+        jdbc.query(ABSENCE_SQL, { rs, _ -> rs.getString("username") }, java.sql.Date.valueOf(today), minAbsences)
 
     fun findOverdue(): List<ReportOverdueDto> =
         jdbc.query(SQL) { rs, _ ->
@@ -246,9 +250,10 @@ class ReportOverdueJdbc(
         private const val ABSENCE_SQL = """
         WITH bounds AS (
           SELECT
-            date_trunc('year', CURRENT_DATE)::date AS year_start,
-            CURRENT_DATE AS today,
-            date_trunc('week', CURRENT_DATE)::date AS this_monday
+            date_trunc('year', p.today)::date AS year_start,
+            p.today,
+            date_trunc('week', p.today)::date AS this_monday
+          FROM (SELECT CAST(? AS date) AS today) p
         ),
         people AS (
           SELECT a.username
@@ -256,6 +261,7 @@ class ReportOverdueJdbc(
           CROSS JOIN bounds b
           WHERE a.active = true
             AND a.dissolution_queued_at IS NULL
+            AND a.dissolution_dequeued_at IS NULL
             AND EXISTS (
               SELECT 1 FROM contract c
               WHERE c.username = a.username
@@ -317,12 +323,49 @@ class ReportOverdueJdbc(
             ), 0) AS minutes_worked
           FROM people p
           CROSS JOIN weeks w
+        ),
+        -- Норма считается как на тепловой карте: 10 ч за неделю, только дни этого года.
+        norm AS (
+          SELECT
+            p.username,
+            SUM((
+              SELECT ROUND(COALESCE(SUM(
+                GREATEST(0, (LEAST(w.week_end, ct.end_date) - GREATEST(w.week_start, b.year_start, ct.start_date)) + 1)
+              ), 0)::numeric / 7.0 * 10.0)
+              FROM contract ct
+              WHERE ct.username = p.username
+                AND ct.type = 'REGULAR'
+                AND ct.start_date <= w.week_end
+                AND ct.end_date >= w.week_start
+            )) AS hours_required
+          FROM people p
+          CROSS JOIN weeks w
+          CROSS JOIN bounds b
+          GROUP BY p.username
+        ),
+        -- Часы текущей недели тоже идут в зачёт: ими могли закрыть долг.
+        worked AS (
+          SELECT r.user_login AS username, SUM(t.time_spent) / 60.0 AS hours_worked
+          FROM report r
+          JOIN task t ON t.report_id = r.id
+          CROSS JOIN bounds b
+          WHERE r.deleted = FALSE
+            AND r.status = 'ACCEPTED'
+            AND t.date BETWEEN b.year_start AND b.today
+          GROUP BY r.user_login
         )
         SELECT username
         FROM scored
         WHERE contract_days > 0
           AND leave_days < contract_days
           AND minutes_worked = 0
+          AND NOT EXISTS (
+            SELECT 1
+            FROM norm n
+            JOIN worked wk ON wk.username = n.username
+            WHERE n.username = scored.username
+              AND wk.hours_worked >= n.hours_required
+          )
         GROUP BY username
         HAVING COUNT(*) >= ?
         """

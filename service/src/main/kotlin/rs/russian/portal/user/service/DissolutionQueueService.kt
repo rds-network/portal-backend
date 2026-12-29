@@ -31,6 +31,10 @@ class DissolutionQueueService(
         return account
     }
 
+    /**
+     * Снимает с очереди вручную и запоминает это решение: автоматически аккаунт больше не вернётся.
+     * Поставить его в очередь вручную по-прежнему можно.
+     */
     @Transactional
     fun dequeue(id: Int): Account {
         val target = accountService.getAccount(id)
@@ -38,6 +42,8 @@ class DissolutionQueueService(
         target.dissolutionQueuedAt = null
         target.dissolutionQueuedBy = null
         target.dissolutionQueueReason = null
+        target.dissolutionDequeuedAt = OffsetDateTime.now()
+        target.dissolutionDequeuedBy = accountService.getCurrentAccount().username
         return target
     }
 
