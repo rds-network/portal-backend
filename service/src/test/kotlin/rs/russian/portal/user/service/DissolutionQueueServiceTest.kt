@@ -42,6 +42,8 @@ class DissolutionQueueServiceTest {
         assertNull(cleared.dissolutionQueuedAt)
         assertNull(cleared.dissolutionQueuedBy)
         assertNull(cleared.dissolutionQueueReason)
+        assertNotNull(cleared.dissolutionDequeuedAt)
+        assertEquals("moderator", cleared.dissolutionDequeuedBy)
     }
 
     @Test

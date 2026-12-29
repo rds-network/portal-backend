@@ -35,6 +35,7 @@ class ReportOverdueService(
     /**
      * Неассоциированный волонтёр с 6 и более пропусками за год попадает в очередь на расторжение.
      * Отпуск на всю неделю пропуском не считается. Уже стоящих в очереди не трогает.
+     * Не ставит тех, у кого норма часов за год закрыта, и тех, кого сняли с очереди вручную.
      */
     @Transactional
     fun enqueueForRepeatedAbsences(): Int {
@@ -42,7 +43,7 @@ class ReportOverdueService(
         var queued = 0
         for (username in usernames) {
             val account = accountService.findAccountByLogin(username) ?: continue
-            if (account.dissolutionQueuedAt != null) continue
+            if (account.dissolutionQueuedAt != null || account.dissolutionDequeuedAt != null) continue
             dissolutionQueueService.enqueueAccount(
                 account,
                 "system",

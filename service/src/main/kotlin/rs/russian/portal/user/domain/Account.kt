@@ -111,6 +111,12 @@ class Account(
     /** Опциональная причина постановки в очередь. */
     var dissolutionQueueReason: String? = null,
 
+    /** Когда аккаунт сняли с очереди вручную. Если задано, автоматически в очередь он больше не ставится. */
+    var dissolutionDequeuedAt: OffsetDateTime? = null,
+
+    /** Кто снял с очереди вручную. */
+    var dissolutionDequeuedBy: String? = null,
+
     /**
      * ID пользователя в Экомапе (код EVO-{id}).
      * Заполняется синками из Экомапы при привязке Authentik / artisan backfill.
