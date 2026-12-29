@@ -96,6 +96,12 @@ fun notDissolutionQueued(): Specification<Account> =
         cb.isNull(root.get<Any>("dissolutionQueuedAt"))
     }
 
+/** Стоит в очереди на расторжение. */
+fun dissolutionQueued(): Specification<Account> =
+    Specification { root, _, cb ->
+        cb.isNotNull(root.get<Any>("dissolutionQueuedAt"))
+    }
+
 /**
  * REGULAR/ASSOCIATED договор пересекается с интервалом [from, to]
  * (startDate <= to AND endDate >= from).

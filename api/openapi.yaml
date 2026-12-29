@@ -1,7 +1,7 @@
 openapi: 3.0.1
 info:
   title: volunteer-portal-api
-  version: 1.51.0
+  version: 1.52.0
   contact:
     email: dev@russian.rs
     url: https://russian.rs
@@ -2632,6 +2632,13 @@ components:
           nullable: true
           description: Исключить волонтёров из очереди на расторжение (по умолчанию true)
           example: true
+        onlyDissolutionQueued:
+          type: boolean
+          nullable: true
+          description: >
+            Показать только волонтёров из очереди на расторжение (по умолчанию false).
+            Если true, excludeDissolutionQueued не учитывается.
+          example: false
         includeSecondaryPrograms:
           type: boolean
           nullable: true
