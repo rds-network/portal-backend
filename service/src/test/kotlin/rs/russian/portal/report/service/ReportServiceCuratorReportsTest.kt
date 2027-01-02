@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.data.domain.PageRequest
+import org.springframework.security.core.context.SecurityContextHolder
+import rs.russian.portal.config.DefaultUserFilter
 import rs.russian.portal.program.domain.ProgramCurator
 import rs.russian.portal.program.repository.ProgramCuratorRepository
 import rs.russian.portal.program.service.ProgramCuratorService
@@ -43,10 +45,14 @@ class ReportServiceCuratorReportsTest : AbstractIntegrationTest() {
     @Autowired
     lateinit var programCuratorRepository: ProgramCuratorRepository
 
+    @Autowired
+    lateinit var defaultUserFilter: DefaultUserFilter
+
     private val page = PageRequest.of(0, 100)
 
     @BeforeEach
     fun setUp() {
+        SecurityContextHolder.getContext().authentication = defaultUserFilter.getDefaultOAuth2Token()
         mockkStatic("rs.russian.portal.shared.security.SecurityExtensionsKt")
     }
 
