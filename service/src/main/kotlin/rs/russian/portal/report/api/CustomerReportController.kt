@@ -23,15 +23,17 @@ class CustomerReportController(
         @RequestParam(required = false) status: String?,
         @RequestParam(required = false, defaultValue = "0") page: Int,
         @RequestParam(required = false, defaultValue = "20") size: Int,
+        @RequestParam(required = false, defaultValue = "false") curators: Boolean,
     ): ResponseEntity<CustomerReportPageDto> {
         val parsed = status?.trim()?.takeIf { it.isNotEmpty() }?.let { ReportStatus.valueOf(it) }
-        val result = reportService.getReportsForCustomer(parsed, PageRequest.of(page, size))
+        val result = reportService.getReportsForCustomer(parsed, PageRequest.of(page, size), curators)
         return ResponseEntity.ok(
             CustomerReportPageDto(
                 total = result.totalElements,
                 page = result.number,
                 size = result.size,
                 content = reportMapper.map(result.content),
+                curatorReports = reportService.seesCuratorReports(),
             )
         )
     }
@@ -46,4 +48,6 @@ data class CustomerReportPageDto(
     val page: Int,
     val size: Int,
     val content: List<ReportDto>,
+    /** Доступен ли раздел «Отчёты кураторов» (?curators=true). */
+    val curatorReports: Boolean,
 )

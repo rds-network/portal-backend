@@ -199,6 +199,20 @@ class InboxService(
         )
     }
 
+    /** Руководителю — об отчёте куратора, который принимает кто-то другой. */
+    @Transactional
+    fun notifyCuratorReport(recipient: String, curatorName: String, reportId: String) {
+        openThread(
+            subject = "Отчёт куратора: $curatorName",
+            body = "Куратор $curatorName сдал отчёт. Принимает его другой заказчик, вам — для контроля.\n\n/report/$reportId",
+            kind = InboxThread.KIND_REPORT_CUSTOMER,
+            createdBy = currentUserLogin(),
+            recipient = recipient,
+            extraParticipants = emptyList(),
+            recipientUnread = true,
+        )
+    }
+
     @Transactional
     fun notifyReportDecision(
         username: String,

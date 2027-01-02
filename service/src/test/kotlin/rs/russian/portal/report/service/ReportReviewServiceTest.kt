@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
 
 class ReportReviewServiceTest {
     private val now = OffsetDateTime.parse("2026-12-27T12:00:00+01:00")
-    private val service = ReportReviewService(mockk())
+    private val service = ReportReviewService(mockk(), mockk())
 
     private fun report(
         id: String,
@@ -27,7 +27,7 @@ class ReportReviewServiceTest {
         status: ReportStatus = ReportStatus.ACCEPTED,
         daysAgo: Long = 1,
         link: String? = "https://example.com/1",
-        project: String? = "PORTAL",
+        wrongLink: Boolean = false,
         description: String = "Описание работы номер $id, достаточно длинное для сравнения",
     ) = ReviewReport(
         id = id,
@@ -37,8 +37,7 @@ class ReportReviewServiceTest {
         submittedAt = now.minusDays(daysAgo),
         program = "Программа",
         project = "Проект",
-        projectCode = project,
-        tasks = listOf(ReviewTask(LocalDate.of(2026, 12, 20), "Задача $id", description, 600, link, 0)),
+        tasks = listOf(ReviewTask(LocalDate.of(2026, 12, 20), "Задача $id", description, 600, link, 0, wrongLink)),
     )
 
     @Test
@@ -51,8 +50,8 @@ class ReportReviewServiceTest {
                 report("fresh", status = ReportStatus.CREATED, daysAgo = 2),
                 report("rejected", status = ReportStatus.REJECTED, daysAgo = 20),
                 report("noproof", link = null),
-                report("cloud", project = "GUIDEBOOK", link = "https://files.russian.rs/s/1"),
-                report("guide", project = "GUIDEBOOK", link = "https://russian.rs/guides/x"),
+                report("cloud", link = "https://files.russian.rs/s/1", wrongLink = true),
+                report("guide", link = "https://russian.rs/guides/x"),
                 report("first", description = same, daysAgo = 10),
                 report("second", description = same.uppercase(), daysAgo = 3),
                 report("other", user = "olga", description = same),

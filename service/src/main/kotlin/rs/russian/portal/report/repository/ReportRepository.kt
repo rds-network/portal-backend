@@ -66,6 +66,7 @@ interface ReportRepository : JpaRepository<Report, UUID> {
     /**
      * :controller — логин текущего пользователя в нижнем регистре: принудительный контролёр видит отчёты
      * подопечного, даже если заказчик в задачах почему-то не он.
+     * :authors — чьи отчёты показать независимо от заказчика (руководителю — отчёты кураторов).
      */
     @Query(
         value = """
@@ -76,6 +77,7 @@ interface ReportRepository : JpaRepository<Report, UUID> {
                 WHERE t.report = r AND LOWER(t.customer.username) IN :logins
             )
             OR LOWER(r.account.reportControllerUsername) = :controller
+            OR LOWER(r.account.username) IN :authors
         )
           AND (:status IS NULL OR r.status = :status)
         ORDER BY r.createTime DESC
@@ -88,6 +90,7 @@ interface ReportRepository : JpaRepository<Report, UUID> {
                 WHERE t.report = r AND LOWER(t.customer.username) IN :logins
             )
             OR LOWER(r.account.reportControllerUsername) = :controller
+            OR LOWER(r.account.username) IN :authors
         )
           AND (:status IS NULL OR r.status = :status)
         """
@@ -95,6 +98,21 @@ interface ReportRepository : JpaRepository<Report, UUID> {
     fun findIdsByCustomers(
         @Param("logins") logins: Collection<String>,
         @Param("controller") controller: String,
+        @Param("authors") authors: Collection<String>,
+        @Param("status") status: ReportStatus?,
+        pageable: Pageable,
+    ): Page<UUID>
+
+    @Query(
+        """
+        SELECT r.id FROM Report r
+        WHERE LOWER(r.account.username) IN :authors
+          AND (:status IS NULL OR r.status = :status)
+        ORDER BY r.createTime DESC
+        """
+    )
+    fun findIdsByAuthors(
+        @Param("authors") authors: Collection<String>,
         @Param("status") status: ReportStatus?,
         pageable: Pageable,
     ): Page<UUID>
@@ -127,6 +145,7 @@ interface ReportRepository : JpaRepository<Report, UUID> {
                   AND d.status = rs.russian.portal.report.domain.enums.ReportStatus.ACCEPTED
               )
             )
+            OR LOWER(r.account.username) IN :authors
           )
         ORDER BY r.createTime DESC
         """,
@@ -153,12 +172,14 @@ interface ReportRepository : JpaRepository<Report, UUID> {
                   AND d.status = rs.russian.portal.report.domain.enums.ReportStatus.ACCEPTED
               )
             )
+            OR LOWER(r.account.username) IN :authors
           )
         """
     )
     fun findIdsByCustomersPending(
         @Param("logins") logins: Collection<String>,
         @Param("controller") controller: String,
+        @Param("authors") authors: Collection<String>,
         pageable: Pageable,
     ): Page<UUID>
 
@@ -171,6 +192,7 @@ interface ReportRepository : JpaRepository<Report, UUID> {
                 WHERE t.report = r AND LOWER(t.customer.username) IN :logins
             )
             OR LOWER(r.account.reportControllerUsername) = :controller
+            OR LOWER(r.account.username) IN :authors
         )
           AND (:status IS NULL OR r.status = :status)
         """
@@ -178,6 +200,7 @@ interface ReportRepository : JpaRepository<Report, UUID> {
     fun countByCustomers(
         @Param("logins") logins: Collection<String>,
         @Param("controller") controller: String,
+        @Param("authors") authors: Collection<String>,
         @Param("status") status: ReportStatus?,
     ): Long
 
@@ -205,12 +228,14 @@ interface ReportRepository : JpaRepository<Report, UUID> {
                   AND d.status = rs.russian.portal.report.domain.enums.ReportStatus.ACCEPTED
               )
             )
+            OR LOWER(r.account.username) IN :authors
           )
         """
     )
     fun countByCustomersPending(
         @Param("logins") logins: Collection<String>,
         @Param("controller") controller: String,
+        @Param("authors") authors: Collection<String>,
     ): Long
 
     fun countByAccountUsernameIgnoreCaseAndStatus(username: String, status: ReportStatus): Long

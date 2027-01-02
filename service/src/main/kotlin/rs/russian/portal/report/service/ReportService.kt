@@ -34,6 +34,7 @@ import rs.russian.portal.program.repository.ProjectRepository
 import rs.russian.portal.program.service.ProgramCuratorService
 import rs.russian.portal.shared.exception.InvalidRequestException
 import rs.russian.portal.shared.exception.NotAuthorizedException
+import rs.russian.portal.shared.security.PrivilegedOps
 import rs.russian.portal.shared.security.currentUserLogin
 import rs.russian.portal.user.domain.Account
 import rs.russian.portal.user.domain.enums.UserGroup
@@ -79,7 +80,7 @@ class ReportService(
             project = currentAccount.info?.project
         )
         requireCustomers(reportDto, currentAccount)
-        MaterialLinkPolicy.requireMaterialLinks(report.project?.code, reportDto.tasks)
+        MaterialLinkPolicy.requireMaterialLinks(report.project?.code, reportDto.tasks, ::freeLinkCustomers)
         val tasks = reportDto.tasks.map { taskDto ->
             reportMapper.map(taskDto, report).also { task ->
                 task.customer = accountService.findAccountByLogin(taskDto.customer)
@@ -125,7 +126,7 @@ class ReportService(
             }
         }
         refreshAssignment(report, reportDto, editor)
-        MaterialLinkPolicy.requireMaterialLinks(report.project?.code, reportDto.tasks)
+        MaterialLinkPolicy.requireMaterialLinks(report.project?.code, reportDto.tasks, ::freeLinkCustomers)
         report.status = ReportStatus.CREATED
         report.submittedAt = OffsetDateTime.now()
         report.acceptedAt = null
@@ -158,13 +159,20 @@ class ReportService(
     }
 
     @Transactional(readOnly = true)
-    fun getReportsForCustomer(status: ReportStatus?, pageable: Pageable): Page<Report> {
+    fun getReportsForCustomer(
+        status: ReportStatus?,
+        pageable: Pageable,
+        curatorsOnly: Boolean = false,
+    ): Page<Report> {
         val login = currentUserLogin() ?: throw NotAuthorizedException()
         val logins = customerLoginsFor(login)
-        val ids = if (status == ReportStatus.CREATED) {
-            reportRepository.findIdsByCustomersPending(logins, login.lowercase(), pageable)
-        } else {
-            reportRepository.findIdsByCustomers(logins, login.lowercase(), status, pageable)
+        val authors = supervisedAuthors(login)
+        val ids = when {
+            curatorsOnly && !isLeader(login) -> throw NotAuthorizedException()
+            curatorsOnly -> reportRepository.findIdsByAuthors(authors, status, pageable)
+            status == ReportStatus.CREATED ->
+                reportRepository.findIdsByCustomersPending(logins, login.lowercase(), authors, pageable)
+            else -> reportRepository.findIdsByCustomers(logins, login.lowercase(), authors, status, pageable)
         }
         if (ids.content.isEmpty()) {
             return PageImpl(emptyList(), ids.pageable, ids.totalElements)
@@ -179,8 +187,12 @@ class ReportService(
         return reportRepository.countByCustomersPending(
             customerLoginsFor(login),
             login.lowercase(),
+            supervisedAuthors(login),
         )
     }
+
+    /** Показывать ли текущему пользователю раздел с отчётами кураторов. */
+    fun seesCuratorReports(): Boolean = currentUserLogin()?.let(::isLeader) ?: false
 
     @Transactional
     fun save(report: Report): Report {
@@ -568,6 +580,28 @@ class ReportService(
                 inboxService.notifyReportCustomer(login, volunteer, id)
             }
         }
+        val leader = PrivilegedOps.approverUsername
+        if (recipients.none { it.equals(leader, ignoreCase = true) } &&
+            !leader.equals(report.account.username, ignoreCase = true) &&
+            programCuratorService.isCurator(report.account.username)
+        ) {
+            inboxService.notifyCuratorReport(leader, volunteer, id)
+        }
+    }
+
+    private fun freeLinkCustomers(): Set<String> =
+        programCuratorService.customersOnlyOf(MaterialLinkPolicy.FREE_LINK_PROGRAMS)
+
+    /** Руководитель — тот же человек, что согласует отпуска. Роли не смотрим: ADMIN_SSO есть не только у него. */
+    private fun isLeader(login: String): Boolean = PrivilegedOps.isAllowed(login, null)
+
+    /**
+     * Руководитель видит отчёты всех кураторов, кто бы их ни принимал. Остальным — никого:
+     * пустой логин вместо пустого списка, чтобы в запросе не было IN ().
+     */
+    private fun supervisedAuthors(login: String): Set<String> {
+        if (!isLeader(login)) return NO_AUTHORS
+        return (programCuratorService.curatorUsernames() - login.lowercase()).ifEmpty { NO_AUTHORS }
     }
 
     /**
@@ -612,6 +646,7 @@ class ReportService(
     }
 
     companion object {
+        private val NO_AUTHORS = setOf("")
         private val MODERATORS = setOf(UserGroup.ADMIN, UserGroup.ADMIN_VOLUNTEER, UserGroup.MAIN_VOLUNTEER)
         private val SUPER_ADMINS = setOf(UserGroup.ADMIN, UserGroup.ADMIN_SSO)
     }

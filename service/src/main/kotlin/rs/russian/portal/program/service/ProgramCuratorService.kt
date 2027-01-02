@@ -167,6 +167,22 @@ class ProgramCuratorService(
         }
         return rows.map { it.delegateUsername }.distinct()
     }
+
+    /** Кураторы и делегаты, у которых все программы — из [programCodes]. Логины в нижнем регистре. */
+    @Transactional(readOnly = true)
+    fun customersOnlyOf(programCodes: Set<String>): Set<String> {
+        val curators = curatorRepository.findAll().map { it.username to it.programCode }
+        val delegates = delegateRepository.findAll().map { it.delegateUsername to it.programCode }
+        return (curators + delegates)
+            .groupBy({ it.first.lowercase() }, { it.second.uppercase() })
+            .filterValues { codes -> programCodes.containsAll(codes) }
+            .keys
+    }
+
+    /** Логины всех кураторов программ в нижнем регистре. */
+    @Transactional(readOnly = true)
+    fun curatorUsernames(): Set<String> = curatorRepository.findAll().map { it.username.lowercase() }.toSet()
+
     @Transactional(readOnly = true)
     fun programCodesOf(username: String): List<String> =
         curatorRepository.findAllByUsernameIgnoreCase(username).map { it.programCode }
