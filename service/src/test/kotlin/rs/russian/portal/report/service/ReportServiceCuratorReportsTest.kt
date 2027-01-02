@@ -63,9 +63,9 @@ class ReportServiceCuratorReportsTest : AbstractIntegrationTest() {
 
     @Test
     fun `leader sees reports of curators whoever accepts them`() {
-        val city = account(92001, "cr_city", "URBANISM")
-        val it = account(92002, "cr_it", "IT")
-        val volunteer = account(92003, "cr_volunteer", null)
+        val city = account(78201, "cr_city", "URBANISM")
+        val it = account(78202, "cr_it", "IT")
+        val volunteer = account(78203, "cr_volunteer", null)
         val pending = report(city, it, ReportStatus.CREATED)
         val accepted = report(city, it, ReportStatus.ACCEPTED)
         val ordinary = report(volunteer, it, ReportStatus.CREATED)
@@ -90,9 +90,9 @@ class ReportServiceCuratorReportsTest : AbstractIntegrationTest() {
 
     @Test
     fun `customer with a material program is not free of material links`() {
-        account(92004, "cr_both", "URBANISM")
+        account(78204, "cr_both", "URBANISM")
         programCuratorRepository.save(ProgramCurator(programCode = "INFORMATION", username = "cr_both"))
-        account(92001, "cr_city", "URBANISM")
+        account(78201, "cr_city", "URBANISM")
 
         val free = programCuratorService.customersOnlyOf(MaterialLinkPolicy.FREE_LINK_PROGRAMS)
         assertTrue("cr_city" in free)
