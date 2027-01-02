@@ -5,6 +5,7 @@ import org.springframework.data.domain.Sort
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import rs.russian.generated.model.ReportFilter
+import rs.russian.portal.program.service.ProgramCuratorService
 import rs.russian.portal.report.api.ReportReviewFinding
 import rs.russian.portal.report.domain.Report
 import rs.russian.portal.report.domain.enums.ReportStatus
@@ -19,6 +20,8 @@ data class ReviewTask(
     val minutes: Int,
     val link: String?,
     val files: Int,
+    /** Нужна ссылка на материал в системе, а стоит другая. */
+    val wrongLink: Boolean = false,
 )
 
 data class ReviewReport(
@@ -29,7 +32,6 @@ data class ReviewReport(
     val submittedAt: OffsetDateTime,
     val program: String?,
     val project: String?,
-    val projectCode: String?,
     val tasks: List<ReviewTask>,
 )
 
@@ -41,7 +43,10 @@ data class ReviewData(
 
 /** Собирает отчёты по фильтру списка и находит то, что видно без ИИ: зависшие, без подтверждения, повторы. */
 @Service
-class ReportReviewService(private val reportService: ReportService) {
+class ReportReviewService(
+    private val reportService: ReportService,
+    private val programCuratorService: ProgramCuratorService,
+) {
 
     @Transactional(readOnly = true)
     fun collect(filter: ReportFilter): ReviewData {
@@ -49,8 +54,9 @@ class ReportReviewService(private val reportService: ReportService) {
             filter,
             PageRequest.of(0, MAX_REPORTS, Sort.by(Sort.Direction.DESC, "createTime")),
         )
+        val freeLinkCustomers = programCuratorService.customersOnlyOf(MaterialLinkPolicy.FREE_LINK_PROGRAMS)
         // Фильтр по неделе соединяет отчёт с задачами, поэтому один отчёт может прийти несколько раз
-        val reports = page.content.distinctBy { it.id }.map(::toReview)
+        val reports = page.content.distinctBy { it.id }.map { toReview(it, freeLinkCustomers) }
         return ReviewData(reports, page.totalElements, findings(reports, OffsetDateTime.now()))
     }
 
@@ -64,10 +70,7 @@ class ReportReviewService(private val reportService: ReportService) {
             if (report.status == ReportStatus.CREATED && days > WAIT_DAYS) add("WAITING", report, days.toString())
             if (report.status == ReportStatus.REJECTED && days > WAIT_DAYS) add("NOT_FIXED", report, days.toString())
             report.tasks.filter { it.link.isNullOrBlank() && it.files == 0 }.forEach { add("NO_PROOF", report, it.name) }
-            if (report.projectCode.equals(MaterialLinkPolicy.GUIDES_PROJECT, ignoreCase = true)) {
-                report.tasks.filter { !it.link.isNullOrBlank() && !MaterialLinkPolicy.isMaterialLink(it.link) }
-                    .forEach { add("WRONG_LINK", report, it.name) }
-            }
+            report.tasks.filter { it.wrongLink }.forEach { add("WRONG_LINK", report, it.name) }
         }
         // Одинаковое описание в разных отчётах одного человека: прогресса между неделями не видно
         reports.groupBy { it.username }.values.forEach { own ->
@@ -84,7 +87,7 @@ class ReportReviewService(private val reportService: ReportService) {
 
     private fun normalize(text: String): String = text.lowercase().replace(Regex("""[^\p{L}\p{N}]+"""), " ").trim()
 
-    private fun toReview(report: Report) = ReviewReport(
+    private fun toReview(report: Report, freeLinkCustomers: Set<String>) = ReviewReport(
         id = report.id.toString(),
         username = report.account.username,
         fullName = report.account.fullName,
@@ -92,9 +95,13 @@ class ReportReviewService(private val reportService: ReportService) {
         submittedAt = report.submittedAt,
         program = report.program?.nameRu,
         project = report.project?.nameRu,
-        projectCode = report.project?.code,
         tasks = report.tasks.sortedBy { it.date }.map { task ->
-            ReviewTask(task.date, task.name, task.description, task.timeSpent, task.result, task.files.size)
+            ReviewTask(
+                task.date, task.name, task.description, task.timeSpent, task.result, task.files.size,
+                wrongLink = MaterialLinkPolicy.isWrongLink(
+                    report.project?.code, task.result, task.customer?.username, freeLinkCustomers,
+                ),
+            )
         },
     )
 
